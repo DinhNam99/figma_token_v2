@@ -1,39 +1,100 @@
-<!--
-This README describes the package. If you publish this package to pub.dev,
-this README's contents appear on the landing page for your package.
+# figma_code
 
-For information about how to write a good package README, see the guide for
-[writing package pages](https://dart.dev/tools/pub/writing-package-pages).
+Nissan and Infiniti design tokens for Flutter, generated from the Figma
+Variables export in [`tokens/`](tokens/).
 
-For general information about developing packages, see the Dart guide for
-[creating packages](https://dart.dev/guides/libraries/create-packages)
-and the Flutter guide for
-[developing packages and plugins](https://flutter.dev/to/develop-packages).
--->
-
-TODO: Put a short description of the package here that helps potential users
-know whether this package might be useful for them.
-
-## Features
-
-TODO: List what your package can do. Maybe include images, gifs, or videos.
-
-## Getting started
-
-TODO: List prerequisites and provide or point to information on how to
-start using the package.
+The package exposes the semantic layer only: Material 3 scheme roles, state
+layers, extended colors, type roles, spacing, radii, icon sizes, and opacity
+percentages. Primitive palettes and raw ramps are intentionally not exported.
 
 ## Usage
 
-TODO: Include short and useful examples for package users. Add longer examples
-to `/example` folder.
-
 ```dart
-const like = 'sample';
+import 'package:figma_code/figma_code.dart';
+
+// Brand is chosen at build time; mode is chosen at runtime.
+final tokens = isDark ? NissanTokens.dark : NissanTokens.light;
+
+final primary = tokens.colors.primary;
+final overlay = tokens.stateLayers.primary.opacity8;
+final danger = tokens.extended.danger.danger;
+final body = tokens.textStyles.body.md;
+final gap = tokens.spacing.p4;
+final radius = tokens.radii.medium;
 ```
 
-## Additional information
+To expose the same tokens through `Theme.of(context)`, register the extension:
 
-TODO: Tell users more about the package: where to find more information, how to
-contribute to the package, how to file issues, what response they can expect
-from the package authors, and more.
+```dart
+MaterialApp(
+  theme: ThemeData(
+    textTheme: NissanTokens.light.textStyles.textTheme,
+    extensions: const [DesignSystemTheme(tokens: NissanTokens.light)],
+  ),
+  darkTheme: ThemeData(
+    textTheme: NissanTokens.dark.textStyles.textTheme,
+    extensions: const [DesignSystemTheme(tokens: NissanTokens.dark)],
+  ),
+  home: const HomePage(),
+);
+
+// Inside a widget:
+final tokens = DesignSystemTheme.of(context).tokens;
+```
+
+## Regenerating
+
+`tokens/` is a read-only export from Figma; never hand-edit it.
+
+```bash
+flutter pub get
+dart run tool/tokens.dart            # regenerate lib/src/generated
+dart run tool/tokens.dart --check    # fail if committed output is stale
+```
+
+Generated files are committed. The generator also writes a resolution report to
+`build/token_report.json`, which lists unresolved aliases, Nissan/Figma
+mismatches, and Infiniti coverage.
+
+## Brand and mode
+
+- **Nissan** is authoritative: values come from the semantic snapshot
+  (`color/semantic/light.tokens.json`, `dark.tokens.json`).
+- **Infiniti** is derived by resolving semantic alias targets against the
+  Infiniti brand layer. Schemes and state layers resolve fully; 23 extended
+  colors per mode fall back to the mode-independent snapshot values because
+  their Figma variable sets are not part of this export. Treat the Infiniti
+  theme as experimental until per-brand semantic exports exist.
+- Brand differences are real, not cosmetic: `NissanTokens.light.radii.medium`
+  is `16`, `InfinitiTokens` is `4`; the primary colors differ by brand.
+- The `NI02` / `II02` fonts are referenced by `TextStyle` but are **not**
+  bundled in this package. Consumers must provide the brand font.
+
+## Development
+
+```bash
+dart format --set-exit-if-changed .
+flutter analyze
+flutter test
+dart run tool/tokens.dart --check
+```
+
+Test suites:
+
+```bash
+flutter test test/tool/loader_test.dart    # token parsing and validation
+flutter test test/tool/resolve_test.dart   # brand/mode resolution rules
+flutter test test/tool/cli_test.dart       # generation, --check, idempotence
+flutter test test/design_system_test.dart # public API and value anchors
+```
+
+The generator lives in [`tool/tokens/`](tool/tokens/) and uses only Dart (no
+`build_runner`, no Node). Unknown token files, groups, or `$type` values are
+structural errors: extend the registry and emitters deliberately when the design
+system grows.
+
+## Documentation
+
+- [`GLOSSARY.md`](GLOSSARY.md) — domain language (brand, mode, state layer, ...).
+- [`docs/adr/`](docs/adr/) — why brand is compile-time, why generated output is
+  committed, and how token authority is decided.

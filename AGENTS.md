@@ -2,71 +2,115 @@
 
 ## What this repo is
 
-A Flutter package named `figma_code` that is still the `flutter create` template:
-`lib/figma_code.dart` only exports a placeholder `Calculator`, and the only test
-covers it. The real substance is `tokens/` — a design-token export from Figma
-Variables (DTCG format). There is no token→Dart generator, no `build_runner`, no
-`example/`, no CI, and the directory is not a git repo.
+A Flutter package (`figma_code`) that exposes Nissan and Infiniti design tokens
+generated from the Figma Variables export in `tokens/`. The public API is
+generated into `lib/src/generated/` and committed; consumers import
+`package:figma_code/figma_code.dart` and never touch Figma JSON at runtime.
+
+The generator is a pure-Dart CLI in `tool/tokens/` (no `build_runner`, no Node).
+It parses the ten supported token files, resolves brand/mode values, emits
+Dart, formats it, and writes `build/token_report.json`.
 
 ## Commands
 
 ```bash
 flutter pub get
-dart format .            # matches default Flutter formatting
+dart run tool/tokens.dart            # regenerate lib/src/generated
+dart run tool/tokens.dart --check    # fail if committed output is stale
+dart format --set-exit-if-changed .
 flutter analyze
 flutter test
-flutter test test/figma_code_test.dart          # single file
-flutter test --plain-name 'adds one'            # single test by name
 ```
 
-`pubspec.yaml` pins `sdk: ^3.10.0-290.4.beta` (a Dart beta, currently shipped by
-Flutter 3.38.0). Older Flutter/Dart installs fail `pub get`; don't "fix" the
-constraint without checking the token tooling that depends on it.
+Focused tests:
 
-Lint config is just `package:flutter_lints/flutter.yaml` (v6) — no custom rules.
+```bash
+flutter test test/tool/loader_test.dart
+flutter test test/tool/resolve_test.dart
+flutter test test/tool/cli_test.dart
+flutter test test/design_system_test.dart
+flutter test test/widget/design_system_theme_test.dart
+```
 
-## Tokens (`tokens/`)
+`pubspec.yaml` pins a Dart beta (`^3.10.0-290.4.beta`, shipped by Flutter
+3.38.0). Do not relax it to work around a local SDK; `--check` depends on the
+same formatter that produced the committed files.
 
-Never run Dart/Flutter commands inside `tokens/`. It contains a stale
-`.metadata` (`project_type: package`) and its own `.gitignore`, but **no
-`pubspec.yaml`** — it is a JSON-only directory.
+## Generated code
 
-Files follow DTCG: `$type` / `$value` / `$extensions`, with Figma metadata in
-`com.figma.*` keys. Aliases are recorded as
-`$extensions.com.figma.aliasData.targetVariableName`, not resolved into values.
+- `lib/src/generated/types.dart` — token classes and `DesignSystemTokens`.
+- `lib/src/generated/nissan.dart`, `infiniti.dart` — `NissanTokens` /
+  `InfinitiTokens` with `light` and `dark`.
+- `lib/src/generated/design_system_theme.dart` — `DesignSystemTheme`, a
+  single-field `ThemeExtension` with snap `lerp`.
+- `lib/design_system.dart` — hand-written public barrel; `lib/figma_code.dart`
+  re-exports it.
 
-| Path | Contents |
-| --- | --- |
-| `color/primitive/{nissan,infiniti}_primitive.tokens.json` | Raw brand palettes |
-| `color/primitive/brand/{nissan,infiniti}_brand.tokens.json` | Brand aliases (`Schemes`, `State Layers`, `Numbers`, `font-family`) |
-| `color/semantic/{light,dark}.tokens.json` | Semantic aliases (`schemes`, `state-layers`, `extended`) |
-| `typescale/{nissan,infiniti}.tokens.json` | Role type styles (`display`, `headline`, `title`, `body`, `label`) |
-| `typescale/value.tokens.json` | Type primitives (`font-family` NI02/II02, `font-size`, ...) |
-| `number/value.tokens.json` | `spacing`, `corner-radius`, `icon`, `disabled` primitives |
+Never edit generated files by hand. After changing `tokens/` or the generator,
+run `dart run tool/tokens.dart`, then `--check`, tests, and commit the result.
+The CLI deletes stale `.dart` files in the output directory.
 
-Cross-file invariants:
+## Token source and authority
 
-- Two brands (Nissan, Infiniti) and two modes (light, dark). `light`/`dark` have
-  identical key trees; only values and the `dark-mode` flag (`0`/`1`) and
-  `$extensions.com.figma.modeName` differ. Keep them in lockstep.
-- `typescale/nissan` vs `typescale/infiniti` also share keys; the font family
-  differs (`NI02` vs `II02`). Edit both brands unless the change is
-  intentionally brand-specific.
-- Color `$value` is an object (`colorSpace`, 0–1 `components`, `alpha`, `hex`),
-  not a hex string. Convert before emitting Flutter `Color`.
-- Keys contain spaces, uppercase, and `_`-prefixed private groups (e.g.
-  `"Nim Blue"`, `_M3 Corner 2`). Sanitize when generating identifiers; do not
-  rename keys in place.
-- Font sizes are unitless numbers (`120`, `24`, ...) despite being pixels.
+`tokens/` is a read-only Figma export. It contains a stale `.metadata`
+(`project_type: package`) and its own `.gitignore`, but **no `pubspec.yaml`** —
+never run Dart/Flutter commands inside it.
 
-Tokens are not declared under `flutter: assets:` and therefore are not bundled
-with the package. Add an assets entry if runtime loading is intended.
+Source-of-truth rules (implemented in `tool/tokens/resolve.dart`):
 
-## Conventions
+- **Nissan** values are the semantic snapshot literals (authoritative). Their
+  error-palette aliases disagree with the brand layer by design; the generator
+  reports 3 mismatches in light and 4 in dark. Do not "fix" these silently.
+- **Infiniti** resolves semantic aliases against the Infiniti brand layer.
+  Schemes (46) and state layers (147) resolve fully; 23 extended colors per mode
+  fall back to the snapshot because their Figma sets (`Opacity`, `Fixed Colors`,
+  `Common Colors`) are not exported. Infiniti is marked experimental in docs.
+- **State layers** come from semantic files; they are an exact duplicate of the
+  brand `State Layers` after camel/kebab normalization. Do not emit both.
+- **Corner radii** come from brand `Numbers.corner_*` (Nissan `8/12/16/24/32`,
+  Infiniti `2/3/4/8/12`), not `number/value` `corner-radius`.
+- **Spacing, icon sizes, opacity** come from `number/value`; `disabled` values
+  are percentages (38, 12) converted to `0.38`, `0.12`.
+- Primitives are parsed for validation but never exported; the public API is
+  semantic-only.
 
-- Files are large, machine-exported JSON with Figma variable IDs. Make targeted
-  edits, not whole-file rewrites or key reordering; output is compared against
-  Figma exports.
-- When implementing token consumption, keep generated Dart out of `lib/` root or
-  document it here — nothing exists yet, so establish the pattern rather than
-  assuming one.
+Token files are a DTCG subset: `$type`, `$value`, `$extensions`, with Figma
+metadata in `com.figma.*`. Aliases live in
+`$extensions.com.figma.aliasData.targetVariableName`; the lookup key ignores
+case and separators (`Schemes/Primary/40` matches `Schemes/Primary/40`,
+`State Layers/onPrimary/...` matches `state-layers/on-primary/...`).
+
+## Emission rules
+
+- Colors become precomputed 8-bit ARGB `const Color(0xAARRGGBB)`; alpha and
+  channels are rounded from Figma floats (max 1/255 drift, documented in the
+  generated header). State-layer alpha `0.08` becomes `0x14`.
+- Identifiers: kebab/space → camel, leading `_` dropped, digit-leading names get
+  a `v` prefix, Dart keywords fail. Identical names in one namespace are
+  structural errors (`toIdentifier` / `ensureUnique` in `tool/tokens/names.dart`).
+- Type roles emit `TextStyle` with `height: lineHeight / fontSize` (absolute
+  Figma px, not a multiplier). Weights 300/400 map to `FontWeight.w300/w400`.
+  `TextTheme` maps only the 15 non-emphasized roles; emphasized styles stay
+  opt-in. `NI02` / `II02` fonts are referenced, not bundled.
+- Unknown token file, group, `$type`, or missing property is a hard error
+  (exit 2), not a warning. `--check` returns 1 only on drift.
+
+## Adding a token category
+
+1. Register the file/group in `tool/tokens/model.dart` (and validation in
+   `resolve.dart`).
+2. Resolve it into a brand/mode structure and add it to `ResolvedDesign`.
+3. Add the type class and brand emission in `tool/tokens/emit.dart`.
+4. Run the generator, update value-anchor tests, and commit the generated diff.
+
+Brand/mode pair files must keep identical key trees; the resolver enforces this
+for semantic light/dark and the two typescales. The `tokens/` files are large
+machine exports: make targeted edits only when the design team asks, and never
+reorder or reformat them.
+
+## Docs
+
+- `README.md` — usage and regeneration.
+- `GLOSSARY.md` — domain terms (brand, mode, state layer, alias target, ...).
+- `docs/adr/0001-*` — brand/mode model and snapshot authority.
+- `docs/adr/0002-*` — Dart CLI codegen and committed output.

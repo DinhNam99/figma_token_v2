@@ -1,0 +1,247 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:args/args.dart';
+import 'package:path/path.dart' as p;
+
+import 'emit.dart';
+import 'loader.dart';
+import 'model.dart';
+import 'report.dart';
+import 'resolve.dart';
+
+/// Runs the token generator. Returns the process exit code.
+///
+/// 0 = success, 1 = generated output is stale (only with `--check`),
+/// 2 = structural error or invalid invocation.
+Future<int> runCli(
+  List<String> argv, {
+  Directory? root,
+  void Function(String message)? log,
+}) async {
+  final void Function(String message) print = log ?? stdout.writeln;
+  final parser = ArgParser()
+    ..addFlag(
+      'check',
+      negatable: false,
+      help: 'Fail when generated files drift.',
+    )
+    ..addFlag('verbose', abbr: 'v', negatable: false, help: 'Print details.')
+    ..addFlag('help', abbr: 'h', negatable: false, help: 'Show this help.')
+    ..addOption(
+      'output',
+      defaultsTo: p.join('lib', 'src', 'generated'),
+      help: 'Directory for generated Dart files.',
+    )
+    ..addOption(
+      'report',
+      defaultsTo: p.join('build', 'token_report.json'),
+      help: 'Path for the resolution report.',
+    );
+
+  ArgResults args;
+  try {
+    args = parser.parse(argv);
+  } on FormatException catch (error) {
+    print('error: ${error.message}');
+    print(parser.usage);
+    return 2;
+  }
+  if (args.flag('help')) {
+    print(parser.usage);
+    return 0;
+  }
+  if (args.rest.isNotEmpty) {
+    print('error: unexpected arguments: ${args.rest.join(' ')}');
+    print(parser.usage);
+    return 2;
+  }
+
+  final projectRoot = root ?? Directory.current;
+  final outputDir = Directory(
+    p.isAbsolute(args.option('output')!)
+        ? args.option('output')!
+        : p.join(projectRoot.path, args.option('output')!),
+  );
+  final reportFile = File(
+    p.isAbsolute(args.option('report')!)
+        ? args.option('report')!
+        : p.join(projectRoot.path, args.option('report')!),
+  );
+  final check = args.flag('check');
+  final verbose = args.flag('verbose');
+
+  try {
+    final set = loadTokenSet(p.join(projectRoot.path, 'tokens'));
+    final design = resolveDesign(set);
+    final files = emitFiles(design);
+    final sortedNames = files.keys.toList()..sort();
+
+    final report = buildReport(design, sortedNames);
+    reportFile.parent.createSync(recursive: true);
+    reportFile.writeAsStringSync(
+      '${const JsonEncoder.withIndent('  ').convert(report)}\n',
+    );
+    if (design.unresolvedAliases.isNotEmpty) {
+      print(
+        'warning: ${design.unresolvedAliases.length} Infiniti aliases fell '
+        'back to snapshot values (see '
+        '${p.relative(reportFile.path, from: projectRoot.path)}).',
+      );
+    }
+    if (design.nissanMismatches.isNotEmpty) {
+      print(
+        'warning: ${design.nissanMismatches.length} Nissan semantic colors '
+        'differ from their brand-layer aliases (see '
+        '${p.relative(reportFile.path, from: projectRoot.path)}).',
+      );
+    }
+
+    if (check) {
+      final temp = Directory.systemTemp.createTempSync('figma_code_tokens_');
+      try {
+        _writeFiles(temp, files);
+        await _formatFiles([
+          for (final name in sortedNames) p.join(temp.path, name),
+        ]);
+        final drift = _findDrift(outputDir, temp, sortedNames, print);
+        if (verbose) _printSummary(print, design, outputDir.path, sortedNames);
+        if (drift.isNotEmpty) {
+          print('error: generated tokens are out of date:');
+          for (final message in drift) {
+            print('  - $message');
+          }
+          return 1;
+        }
+        print('Generated tokens are up to date.');
+        return 0;
+      } finally {
+        temp.deleteSync(recursive: true);
+      }
+    }
+
+    outputDir.createSync(recursive: true);
+    _deleteStaleFiles(outputDir, sortedNames);
+    _writeFiles(outputDir, files);
+    await _formatFiles([
+      for (final name in sortedNames) p.join(outputDir.path, name),
+    ]);
+    if (verbose) _printSummary(print, design, outputDir.path, sortedNames);
+    print(
+      'Generated ${sortedNames.length} files in ${p.relative(outputDir.path)}.',
+    );
+    return 0;
+  } on TokenException catch (error) {
+    print('error: $error');
+    return 2;
+  } on FileSystemException catch (error) {
+    print(
+      'error: ${error.message}${error.path == null ? '' : ' (${error.path})'}',
+    );
+    return 2;
+  } on ProcessException catch (error) {
+    print('error: could not run dart format: ${error.message}');
+    return 2;
+  }
+}
+
+void _writeFiles(Directory dir, Map<String, String> files) {
+  dir.createSync(recursive: true);
+  for (final entry in files.entries) {
+    File(p.join(dir.path, entry.key)).writeAsStringSync(entry.value);
+  }
+}
+
+Future<void> _formatFiles(List<String> files) async {
+  if (files.isEmpty) return;
+  final executable = Platform.resolvedExecutable;
+  final dart = p.basename(executable) == 'dart' ? executable : 'dart';
+  final result = await Process.run(dart, ['format', ...files]);
+  if (result.exitCode != 0) {
+    throw TokenException(
+      'dart format failed:\n${result.stdout}\n${result.stderr}',
+    );
+  }
+}
+
+List<String> _findDrift(
+  Directory expected,
+  Directory actual,
+  List<String> names,
+  void Function(String message) print,
+) {
+  final drift = <String>[];
+  for (final name in names) {
+    final expectedFile = File(p.join(expected.path, name));
+    if (!expectedFile.existsSync()) {
+      drift.add('missing $name');
+      continue;
+    }
+    final expectedBytes = expectedFile.readAsBytesSync();
+    final actualBytes = File(p.join(actual.path, name)).readAsBytesSync();
+    if (!_sameBytes(expectedBytes, actualBytes)) {
+      drift.add('$name differs');
+    }
+  }
+  if (expected.existsSync()) {
+    final expectedNames = expected
+        .listSync()
+        .whereType<File>()
+        .map((file) => p.basename(file.path))
+        .where((name) => name.endsWith('.dart'))
+        .toSet();
+    for (final extra in expectedNames.difference(names.toSet())) {
+      drift.add('unexpected $extra');
+    }
+  }
+  if (drift.isNotEmpty) {
+    for (final message in drift) {
+      print('drift: $message');
+    }
+  }
+  return drift;
+}
+
+bool _sameBytes(List<int> a, List<int> b) {
+  if (a.length != b.length) return false;
+  for (var index = 0; index < a.length; index++) {
+    if (a[index] != b[index]) return false;
+  }
+  return true;
+}
+
+void _deleteStaleFiles(Directory dir, List<String> names) {
+  final expected = names.toSet();
+  for (final entity in dir.listSync()) {
+    if (entity is File &&
+        entity.path.endsWith('.dart') &&
+        !expected.contains(p.basename(entity.path))) {
+      entity.deleteSync();
+    }
+  }
+}
+
+void _printSummary(
+  void Function(String message) print,
+  ResolvedDesign design,
+  String outputDir,
+  List<String> files,
+) {
+  print(
+    'token files: ${design.fileCounts.length} (${design.totalTokens} tokens)',
+  );
+  for (final entry in design.fileCounts.entries) {
+    print('  ${entry.key}: ${entry.value}');
+  }
+  print('output: ${p.relative(outputDir)}');
+  print('files: ${files.join(', ')}');
+  print('unresolved aliases: ${design.unresolvedAliases.length}');
+  print('nissan mismatches: ${design.nissanMismatches.length}');
+  for (final group in design.infinitiCoverage) {
+    print(
+      'infiniti/${group.mode}/${group.group}: '
+      '${group.resolved}/${group.total} resolved, '
+      '${group.unresolved} unresolved, ${group.noAlias} unaliased',
+    );
+  }
+}
