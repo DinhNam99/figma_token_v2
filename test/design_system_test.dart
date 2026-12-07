@@ -40,7 +40,7 @@ void main() {
 
   test('emits type roles with absolute line heights', () {
     final body = NissanTokens.light.textStyles.body.md;
-    expect(body.fontFamily, 'NI02');
+    expect(body.fontFamily, 'packages/figma_code/NI02');
     expect(body.fontSize, 32);
     expect(body.height, 48 / 32);
     expect(body.fontWeight, FontWeight.w300);
@@ -50,7 +50,10 @@ void main() {
       NissanTokens.light.textStyles.display.lgEmphasized.fontWeight,
       FontWeight.w400,
     );
-    expect(InfinitiTokens.light.textStyles.body.md.fontFamily, 'II02');
+    expect(
+      InfinitiTokens.light.textStyles.body.md.fontFamily,
+      'packages/figma_code/II02',
+    );
   });
 
   test('maps non-emphasized roles into the 15-slot TextTheme', () {

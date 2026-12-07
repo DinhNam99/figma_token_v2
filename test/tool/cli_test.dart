@@ -25,6 +25,11 @@ void main() {
     for (final name in files) {
       expect(File(p.join(output.path, name)).existsSync(), isTrue);
     }
+    final nissanSource = File(
+      p.join(output.path, 'nissan.dart'),
+    ).readAsStringSync();
+    expect(nissanSource, contains("package: 'figma_code'"));
+    expect(nissanSource, contains("fontFamily: 'NI02'"));
     final firstRun = {
       for (final name in files)
         name: File(p.join(output.path, name)).readAsBytesSync(),
@@ -38,6 +43,30 @@ void main() {
         reason: '$name is not deterministic',
       );
     }
+  });
+
+  test('uses the output package name in TextStyle.package', () async {
+    final temp = createTempProject();
+    addTearDown(() => temp.deleteSync(recursive: true));
+    final pubspec = File(p.join(temp.path, 'pubspec.yaml'));
+    pubspec.writeAsStringSync(
+      pubspec.readAsStringSync().replaceFirst(
+        'name: figma_code',
+        'name: custom_tokens',
+      ),
+    );
+
+    expect(await runCli([], root: temp, log: (_) {}), 0);
+
+    final nissanSource = File(
+      p.join(temp.path, 'lib', 'src', 'generated', 'nissan.dart'),
+    ).readAsStringSync();
+    expect(nissanSource, contains("package: 'custom_tokens'"));
+
+    final report = File(
+      p.join(temp.path, 'build', 'token_report.json'),
+    ).readAsStringSync();
+    expect(report, contains('"fontPackage": "custom_tokens"'));
   });
 
   test('check mode succeeds on fresh output and fails on drift', () async {

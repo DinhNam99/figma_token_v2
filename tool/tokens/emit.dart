@@ -10,11 +10,17 @@ const _header = '''
 ''';
 
 /// Emits every generated Dart file, keyed by file name.
-Map<String, String> emitFiles(ResolvedDesign design) {
+///
+/// [fontPackage] qualifies every generated `TextStyle.fontFamily` so Flutter
+/// resolves the brand font from this package's assets.
+Map<String, String> emitFiles(
+  ResolvedDesign design, {
+  required String fontPackage,
+}) {
   return {
     'types.dart': _emitTypes(design),
-    'nissan.dart': _emitBrand(design.brands[0]),
-    'infiniti.dart': _emitBrand(design.brands[1]),
+    'nissan.dart': _emitBrand(design.brands[0], fontPackage),
+    'infiniti.dart': _emitBrand(design.brands[1], fontPackage),
     'design_system_theme.dart': _emitThemeExtension(),
   };
 }
@@ -179,7 +185,7 @@ String _emitTypes(ResolvedDesign design) {
   return out.toString();
 }
 
-String _emitBrand(ResolvedBrand brand) {
+String _emitBrand(ResolvedBrand brand, String fontPackage) {
   final out = StringBuffer()
     ..writeln(_header)
     ..writeln("import 'package:flutter/material.dart';")
@@ -208,7 +214,7 @@ String _emitBrand(ResolvedBrand brand) {
     ..writeln('}')
     ..writeln();
 
-  _writeTextStyles(out, brand);
+  _writeTextStyles(out, brand, fontPackage);
   _writeRadii(out, brand);
   for (final theme in [brand.light, brand.dark]) {
     _writeColors(out, theme);
@@ -219,13 +225,18 @@ String _emitBrand(ResolvedBrand brand) {
   return out.toString();
 }
 
-void _writeTextStyles(StringBuffer out, ResolvedBrand brand) {
+void _writeTextStyles(
+  StringBuffer out,
+  ResolvedBrand brand,
+  String fontPackage,
+) {
   out.writeln('const _textStyles = DesignSystemTextStyles(');
   for (final category in brand.typeStyles.keys) {
     out.writeln('  $category: TypeScaleStyles(');
     for (final entry in brand.typeStyles[category]!.entries) {
       out.writeln(
-        '    ${toIdentifier(entry.key)}: ${_textStyle(entry.value)},',
+        '    ${toIdentifier(entry.key)}: '
+        '${_textStyle(entry.value, fontPackage)},',
       );
     }
     out.writeln('  ),');
@@ -379,9 +390,10 @@ String _standard(String className, List<ResolvedNumber> values) {
   return buffer.toString();
 }
 
-String _textStyle(TypeStyleData style) {
+String _textStyle(TypeStyleData style, String fontPackage) {
   return 'TextStyle('
       "fontFamily: '${style.fontFamily}', "
+      "package: '$fontPackage', "
       'fontSize: ${_number(style.fontSize)}, '
       'height: ${_number(style.lineHeight)} / ${_number(style.fontSize)}, '
       'fontWeight: FontWeight.w${style.fontWeight}, '

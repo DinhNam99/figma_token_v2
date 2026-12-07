@@ -1,7 +1,11 @@
 import 'resolve.dart';
 
 /// Builds the machine-readable resolution report.
-Map<String, Object?> buildReport(ResolvedDesign design, List<String> files) {
+Map<String, Object?> buildReport(
+  ResolvedDesign design,
+  List<String> files, {
+  required String fontPackage,
+}) {
   final inputs = design.fileCounts.entries.toList()
     ..sort((a, b) => a.key.compareTo(b.key));
   final coverage = [...design.infinitiCoverage]
@@ -14,6 +18,7 @@ Map<String, Object?> buildReport(ResolvedDesign design, List<String> files) {
     'inputs': {for (final entry in inputs) entry.key: entry.value},
     'totalTokens': design.totalTokens,
     'generatedFiles': files.toList()..sort(),
+    'fontPackage': fontPackage,
     'unresolvedAliases': [
       for (final alias in design.unresolvedAliases)
         {

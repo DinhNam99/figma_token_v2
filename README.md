@@ -67,8 +67,10 @@ mismatches, and Infiniti coverage.
   theme as experimental until per-brand semantic exports exist.
 - Brand differences are real, not cosmetic: `NissanTokens.light.radii.medium`
   is `16`, `InfinitiTokens` is `4`; the primary colors differ by brand.
-- The `NI02` / `II02` fonts are referenced by `TextStyle` but are **not**
-  bundled in this package. Consumers must provide the brand font.
+- The `NI02` / `II02` font families are emitted with `package:` set to the
+  package that owns the output directory (read from the nearest `pubspec.yaml`).
+  The font assets themselves are **not** bundled here; that package must declare
+  them or Flutter falls back to the platform font.
 
 ## Development
 

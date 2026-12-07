@@ -37,6 +37,7 @@ const _textStyles = DesignSystemTextStyles(
   display: TypeScaleStyles(
     lg: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 120,
       height: 156 / 120,
       fontWeight: FontWeight.w300,
@@ -44,6 +45,7 @@ const _textStyles = DesignSystemTextStyles(
     ),
     lgEmphasized: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 120,
       height: 156 / 120,
       fontWeight: FontWeight.w400,
@@ -51,6 +53,7 @@ const _textStyles = DesignSystemTextStyles(
     ),
     md: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 96,
       height: 124 / 96,
       fontWeight: FontWeight.w300,
@@ -58,6 +61,7 @@ const _textStyles = DesignSystemTextStyles(
     ),
     mdEmphasized: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 96,
       height: 124 / 96,
       fontWeight: FontWeight.w400,
@@ -65,6 +69,7 @@ const _textStyles = DesignSystemTextStyles(
     ),
     sm: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 72,
       height: 96 / 72,
       fontWeight: FontWeight.w300,
@@ -72,6 +77,7 @@ const _textStyles = DesignSystemTextStyles(
     ),
     smEmphasized: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 72,
       height: 96 / 72,
       fontWeight: FontWeight.w400,
@@ -81,6 +87,7 @@ const _textStyles = DesignSystemTextStyles(
   headline: TypeScaleStyles(
     lg: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 60,
       height: 76 / 60,
       fontWeight: FontWeight.w300,
@@ -88,6 +95,7 @@ const _textStyles = DesignSystemTextStyles(
     ),
     lgEmphasized: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 60,
       height: 76 / 60,
       fontWeight: FontWeight.w400,
@@ -95,6 +103,7 @@ const _textStyles = DesignSystemTextStyles(
     ),
     md: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 52,
       height: 68 / 52,
       fontWeight: FontWeight.w300,
@@ -102,6 +111,7 @@ const _textStyles = DesignSystemTextStyles(
     ),
     mdEmphasized: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 52,
       height: 68 / 52,
       fontWeight: FontWeight.w400,
@@ -109,6 +119,7 @@ const _textStyles = DesignSystemTextStyles(
     ),
     sm: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 44,
       height: 56 / 44,
       fontWeight: FontWeight.w300,
@@ -116,6 +127,7 @@ const _textStyles = DesignSystemTextStyles(
     ),
     smEmphasized: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 44,
       height: 56 / 44,
       fontWeight: FontWeight.w400,
@@ -125,6 +137,7 @@ const _textStyles = DesignSystemTextStyles(
   title: TypeScaleStyles(
     lg: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 40,
       height: 52 / 40,
       fontWeight: FontWeight.w300,
@@ -132,6 +145,7 @@ const _textStyles = DesignSystemTextStyles(
     ),
     lgEmphasized: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 40,
       height: 52 / 40,
       fontWeight: FontWeight.w400,
@@ -139,6 +153,7 @@ const _textStyles = DesignSystemTextStyles(
     ),
     md: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 36,
       height: 48 / 36,
       fontWeight: FontWeight.w300,
@@ -146,6 +161,7 @@ const _textStyles = DesignSystemTextStyles(
     ),
     mdEmphasized: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 36,
       height: 48 / 36,
       fontWeight: FontWeight.w400,
@@ -153,6 +169,7 @@ const _textStyles = DesignSystemTextStyles(
     ),
     sm: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 32,
       height: 40 / 32,
       fontWeight: FontWeight.w300,
@@ -160,6 +177,7 @@ const _textStyles = DesignSystemTextStyles(
     ),
     smEmphasized: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 32,
       height: 40 / 32,
       fontWeight: FontWeight.w400,
@@ -169,6 +187,7 @@ const _textStyles = DesignSystemTextStyles(
   body: TypeScaleStyles(
     lg: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 36,
       height: 52 / 36,
       fontWeight: FontWeight.w300,
@@ -176,6 +195,7 @@ const _textStyles = DesignSystemTextStyles(
     ),
     lgEmphasized: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 36,
       height: 52 / 36,
       fontWeight: FontWeight.w400,
@@ -183,6 +203,7 @@ const _textStyles = DesignSystemTextStyles(
     ),
     md: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 32,
       height: 48 / 32,
       fontWeight: FontWeight.w300,
@@ -190,6 +211,7 @@ const _textStyles = DesignSystemTextStyles(
     ),
     mdEmphasized: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 32,
       height: 48 / 32,
       fontWeight: FontWeight.w400,
@@ -197,6 +219,7 @@ const _textStyles = DesignSystemTextStyles(
     ),
     sm: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 28,
       height: 44 / 28,
       fontWeight: FontWeight.w300,
@@ -204,6 +227,7 @@ const _textStyles = DesignSystemTextStyles(
     ),
     smEmphasized: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 28,
       height: 44 / 28,
       fontWeight: FontWeight.w400,
@@ -213,6 +237,7 @@ const _textStyles = DesignSystemTextStyles(
   label: TypeScaleStyles(
     lg: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 32,
       height: 40 / 32,
       fontWeight: FontWeight.w300,
@@ -220,6 +245,7 @@ const _textStyles = DesignSystemTextStyles(
     ),
     lgEmphasized: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 32,
       height: 40 / 32,
       fontWeight: FontWeight.w400,
@@ -227,6 +253,7 @@ const _textStyles = DesignSystemTextStyles(
     ),
     md: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 28,
       height: 36 / 28,
       fontWeight: FontWeight.w300,
@@ -234,6 +261,7 @@ const _textStyles = DesignSystemTextStyles(
     ),
     mdEmphasized: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 28,
       height: 36 / 28,
       fontWeight: FontWeight.w400,
@@ -241,6 +269,7 @@ const _textStyles = DesignSystemTextStyles(
     ),
     sm: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 24,
       height: 32 / 24,
       fontWeight: FontWeight.w300,
@@ -248,6 +277,7 @@ const _textStyles = DesignSystemTextStyles(
     ),
     smEmphasized: TextStyle(
       fontFamily: 'NI02',
+      package: 'figma_code',
       fontSize: 24,
       height: 32 / 24,
       fontWeight: FontWeight.w400,

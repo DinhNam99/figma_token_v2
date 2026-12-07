@@ -13,6 +13,9 @@ Directory createTempProject() {
     Directory(repoTokensDir),
     Directory(p.join(temp.path, 'tokens')),
   );
+  File(
+    p.join(repoRoot, 'pubspec.yaml'),
+  ).copySync(p.join(temp.path, 'pubspec.yaml'));
   return temp;
 }
 

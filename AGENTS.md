@@ -91,7 +91,9 @@ case and separators (`Schemes/Primary/40` matches `Schemes/Primary/40`,
 - Type roles emit `TextStyle` with `height: lineHeight / fontSize` (absolute
   Figma px, not a multiplier). Weights 300/400 map to `FontWeight.w300/w400`.
   `TextTheme` maps only the 15 non-emphasized roles; emphasized styles stay
-  opt-in. `NI02` / `II02` fonts are referenced, not bundled.
+  opt-in. Every style also sets `package:` to the package that owns the output
+  directory (nearest `pubspec.yaml`); the `NI02` / `II02` fonts are referenced,
+  not bundled.
 - Unknown token file, group, `$type`, or missing property is a hard error
   (exit 2), not a warning. `--check` returns 1 only on drift.
 

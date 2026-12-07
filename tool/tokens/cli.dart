@@ -74,10 +74,11 @@ Future<int> runCli(
   try {
     final set = loadTokenSet(p.join(projectRoot.path, 'tokens'));
     final design = resolveDesign(set);
-    final files = emitFiles(design);
+    final fontPackage = _readPackageName(outputDir);
+    final files = emitFiles(design, fontPackage: fontPackage);
     final sortedNames = files.keys.toList()..sort();
 
-    final report = buildReport(design, sortedNames);
+    final report = buildReport(design, sortedNames, fontPackage: fontPackage);
     reportFile.parent.createSync(recursive: true);
     reportFile.writeAsStringSync(
       '${const JsonEncoder.withIndent('  ').convert(report)}\n',
@@ -244,4 +245,32 @@ void _printSummary(
       '${group.unresolved} unresolved, ${group.noAlias} unaliased',
     );
   }
+}
+
+/// Finds the package that owns [outputDir] and returns its pubspec name.
+///
+/// Generated `TextStyle` values use this name as their `package` argument so
+/// Flutter resolves the brand font from the package that ships the tokens.
+String _readPackageName(Directory outputDir) {
+  var current = outputDir.absolute;
+  while (true) {
+    final pubspec = File(p.join(current.path, 'pubspec.yaml'));
+    if (pubspec.existsSync()) {
+      final match = RegExp(
+        r'''^name:\s*['"]?([A-Za-z_][A-Za-z0-9_]*)['"]?\s*$''',
+        multiLine: true,
+      ).firstMatch(pubspec.readAsStringSync());
+      if (match == null) {
+        throw TokenException('${pubspec.path}: missing a valid "name:" field');
+      }
+      return match.group(1)!;
+    }
+    final parent = current.parent;
+    if (parent.path == current.path) break;
+    current = parent;
+  }
+  throw TokenException(
+    'Could not find pubspec.yaml above ${outputDir.path}; '
+    'cannot determine TextStyle.package',
+  );
 }
