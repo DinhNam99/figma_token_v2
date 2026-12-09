@@ -7,40 +7,62 @@ import '../../tool/tokens/cli.dart';
 import 'test_support.dart';
 
 void main() {
-  test('generates both brands and is idempotent', () async {
+  test('generates both layers and is idempotent', () async {
     final temp = createTempProject();
     addTearDown(() => temp.deleteSync(recursive: true));
     final logs = <String>[];
 
     expect(await runCli([], root: temp, log: logs.add), 0);
-    expect(logs.join('\n'), contains('Generated 4 files'));
+    expect(logs.join('\n'), contains('Generated 3 token files'));
+    expect(logs.join('\n'), contains('Generated 4 theme files'));
 
-    final output = Directory(p.join(temp.path, 'lib', 'src', 'generated'));
-    final files = [
-      'types.dart',
-      'nissan.dart',
-      'infiniti.dart',
-      'design_system_theme.dart',
+    final tokenOutput = Directory(
+      p.join(temp.path, 'lib', 'src', 'generated', 'tokens'),
+    );
+    final themeOutput = Directory(
+      p.join(temp.path, 'lib', 'src', 'generated', 'theme'),
+    );
+    final tokenFiles = ['types.dart', 'nissan.dart', 'infiniti.dart'];
+    final themeFiles = [
+      'theme_enums.dart',
+      'theme_data.dart',
+      'theme_factory.dart',
+      'theme_extension.dart',
     ];
-    for (final name in files) {
-      expect(File(p.join(output.path, name)).existsSync(), isTrue);
+    for (final name in tokenFiles) {
+      expect(File(p.join(tokenOutput.path, name)).existsSync(), isTrue);
+    }
+    for (final name in themeFiles) {
+      expect(File(p.join(themeOutput.path, name)).existsSync(), isTrue);
     }
     final nissanSource = File(
-      p.join(output.path, 'nissan.dart'),
+      p.join(tokenOutput.path, 'nissan.dart'),
     ).readAsStringSync();
     expect(nissanSource, contains("package: 'figma_code'"));
     expect(nissanSource, contains("fontFamily: 'NI02'"));
+
+    final extensionSource = File(
+      p.join(themeOutput.path, 'theme_extension.dart'),
+    ).readAsStringSync();
+    expect(extensionSource, contains("import '../tokens/types.dart';"));
+
     final firstRun = {
-      for (final name in files)
-        name: File(p.join(output.path, name)).readAsBytesSync(),
+      for (final name in tokenFiles)
+        'tokens/$name': File(p.join(tokenOutput.path, name)).readAsBytesSync(),
+      for (final name in themeFiles)
+        'theme/$name': File(p.join(themeOutput.path, name)).readAsBytesSync(),
     };
 
     expect(await runCli([], root: temp, log: logs.add), 0);
-    for (final name in files) {
+    for (final entry in firstRun.entries) {
+      final parts = entry.key.split('/');
+      final layer = parts[0];
+      final name = parts[1];
+      final directory = layer == 'tokens' ? tokenOutput : themeOutput;
       expect(
-        File(p.join(output.path, name)).readAsBytesSync(),
-        firstRun[name],
-        reason: '$name is not deterministic',
+        File(p.join(directory.path, name)).readAsBytesSync(),
+        entry.value,
+        reason: '${entry.key} is not deterministic',
       );
     }
   });
@@ -59,7 +81,7 @@ void main() {
     expect(await runCli([], root: temp, log: (_) {}), 0);
 
     final nissanSource = File(
-      p.join(temp.path, 'lib', 'src', 'generated', 'nissan.dart'),
+      p.join(temp.path, 'lib', 'src', 'generated', 'tokens', 'nissan.dart'),
     ).readAsStringSync();
     expect(nissanSource, contains("package: 'custom_tokens'"));
 
@@ -78,7 +100,7 @@ void main() {
     expect(await runCli(['--check'], root: temp, log: logs.add), 0);
 
     final nissan = File(
-      p.join(temp.path, 'lib', 'src', 'generated', 'nissan.dart'),
+      p.join(temp.path, 'lib', 'src', 'generated', 'tokens', 'nissan.dart'),
     );
     nissan.writeAsStringSync('${nissan.readAsStringSync()}\n');
     expect(await runCli(['--check'], root: temp, log: logs.add), 1);
@@ -88,16 +110,21 @@ void main() {
     expect(await runCli(['--check'], root: temp, log: logs.add), 0);
   });
 
-  test('removes stale generated files', () async {
+  test('removes stale generated files in both layers', () async {
     final temp = createTempProject();
     addTearDown(() => temp.deleteSync(recursive: true));
-    final stale = File(
-      p.join(temp.path, 'lib', 'src', 'generated', 'stale.dart'),
+    final staleToken = File(
+      p.join(temp.path, 'lib', 'src', 'generated', 'tokens', 'stale.dart'),
     )..createSync(recursive: true);
-    expect(stale.existsSync(), isTrue);
+    final staleTheme = File(
+      p.join(temp.path, 'lib', 'src', 'generated', 'theme', 'stale.dart'),
+    )..createSync(recursive: true);
+    expect(staleToken.existsSync(), isTrue);
+    expect(staleTheme.existsSync(), isTrue);
 
     expect(await runCli([], root: temp, log: (_) {}), 0);
-    expect(stale.existsSync(), isFalse);
+    expect(staleToken.existsSync(), isFalse);
+    expect(staleTheme.existsSync(), isFalse);
   });
 
   test('writes a resolution report', () async {
@@ -110,21 +137,39 @@ void main() {
     final contents = report.readAsStringSync();
     expect(contents, contains('"unresolvedAliases"'));
     expect(contents, contains('"infinitiCoverage"'));
+    expect(contents, contains('"generatedFiles"'));
+    expect(contents, contains('"tokens"'));
+    expect(contents, contains('"theme"'));
   });
 
-  test('honors custom output and report paths', () async {
+  test('honors custom token, theme, and report paths', () async {
     final temp = createTempProject();
     addTearDown(() => temp.deleteSync(recursive: true));
     final logs = <String>[];
 
     final exit = await runCli(
-      ['--output', 'generated', '--report', 'reports/tokens.json'],
+      [
+        '--token-output',
+        'generated/tokens',
+        '--theme-output',
+        'generated/theme',
+        '--report',
+        'reports/tokens.json',
+      ],
       root: temp,
       log: logs.add,
     );
     expect(exit, 0);
     expect(
-      File(p.join(temp.path, 'generated', 'nissan.dart')).existsSync(),
+      File(
+        p.join(temp.path, 'generated', 'tokens', 'nissan.dart'),
+      ).existsSync(),
+      isTrue,
+    );
+    expect(
+      File(
+        p.join(temp.path, 'generated', 'theme', 'theme_extension.dart'),
+      ).existsSync(),
       isTrue,
     );
     expect(
@@ -133,6 +178,45 @@ void main() {
     );
     expect(logs.join('\n'), contains('warning:'));
     expect(logs.join('\n'), contains('reports/tokens.json'));
+  });
+
+  test('supports a shared output directory', () async {
+    final temp = createTempProject();
+    addTearDown(() => temp.deleteSync(recursive: true));
+
+    expect(
+      await runCli(
+        ['--token-output', 'generated', '--theme-output', 'generated'],
+        root: temp,
+        log: (_) {},
+      ),
+      0,
+    );
+
+    final output = Directory(p.join(temp.path, 'generated'));
+    expect(File(p.join(output.path, 'nissan.dart')).existsSync(), isTrue);
+    expect(
+      File(p.join(output.path, 'theme_extension.dart')).existsSync(),
+      isTrue,
+    );
+    final extensionSource = File(
+      p.join(output.path, 'theme_extension.dart'),
+    ).readAsStringSync();
+    expect(extensionSource, contains("import 'types.dart';"));
+    expect(
+      await runCli(
+        [
+          '--token-output',
+          'generated',
+          '--theme-output',
+          'generated',
+          '--check',
+        ],
+        root: temp,
+        log: (_) {},
+      ),
+      0,
+    );
   });
 
   test('returns 2 for a structural error', () async {

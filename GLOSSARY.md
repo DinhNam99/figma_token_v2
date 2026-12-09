@@ -32,13 +32,14 @@ A product-facing role from the semantic files (`schemes`, `state-layers`,
 _Avoid_: Alias token, design token (when a role is meant)
 
 **Brand**:
-Nissan or Infiniti. Brand is a compile-time dimension: an application chooses
-one brand at build time.
+Nissan or Infiniti, represented by `DesignSystemBrand`. The token bundles stay
+compile-time constants; the theme factory selects one from the enum.
 _Avoid_: Theme, product
 
 **Mode**:
-Light or dark. Mode is a runtime dimension selected through `ThemeData`.
-_Avoid_: Scheme, appearance
+Light or dark, represented by `DesignSystemThemeMode`. Mode is a runtime
+dimension selected through `ThemeData` or `Brightness`.
+_Avoid_: Scheme, appearance, Flutter `ThemeMode`
 
 **State layer**:
 A color role rendered at 8%, 10%, or 16% opacity as an interaction overlay.
@@ -64,9 +65,24 @@ An alias target that does not exist in any exported token file. Resolution falls
 back to the semantic snapshot and records the fallback in the report.
 _Avoid_: Missing token, broken reference
 
-**Generated theme**:
+**Token bundle**:
 One brand/mode `DesignSystemTokens` instance (`NissanTokens.light`, ...).
-_Avoid_: Output, theme file
+_Avoid_: Generated theme, output, theme file
+
+**Theme data**:
+`DesignSystemThemeData`, the wrapper pairing a brand and theme mode with its
+resolved token bundle.
+_Avoid_: Theme, tokens
+
+**Theme factory**:
+`DesignSystemThemeFactory`, the only place that maps a brand/mode pair to a
+token bundle.
+_Avoid_: Registry, resolver
+
+**Theme extension**:
+`DesignSystemTheme`, the Flutter `ThemeExtension` that exposes the active theme
+data and its token groups through `Theme.of(context)`.
+_Avoid_: InheritedWidget, provider
 
 **Snapshot**:
 The literal `$value` stored in the semantic file for a given mode. It is

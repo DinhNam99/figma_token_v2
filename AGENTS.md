@@ -15,7 +15,7 @@ Dart, formats it, and writes `build/token_report.json`.
 
 ```bash
 flutter pub get
-dart run tool/tokens.dart            # regenerate lib/src/generated
+dart run tool/tokens.dart            # regenerate token and theme outputs
 dart run tool/tokens.dart --check    # fail if committed output is stale
 dart format --set-exit-if-changed .
 flutter analyze
@@ -38,17 +38,32 @@ same formatter that produced the committed files.
 
 ## Generated code
 
-- `lib/src/generated/types.dart` — token classes and `DesignSystemTokens`.
-- `lib/src/generated/nissan.dart`, `infiniti.dart` — `NissanTokens` /
-  `InfinitiTokens` with `light` and `dark`.
-- `lib/src/generated/design_system_theme.dart` — `DesignSystemTheme`, a
-  single-field `ThemeExtension` with snap `lerp`.
+The generator keeps the token layer and the theme layer in separate files and
+separate output directories:
+
+- **Token layer** (`lib/src/generated/tokens/`)
+  - `types.dart` — token classes and `DesignSystemTokens`.
+  - `nissan.dart`, `infiniti.dart` — `NissanTokens` / `InfinitiTokens` with
+    `light` and `dark`.
+- **Theme layer** (`lib/src/generated/theme/`)
+  - `theme_enums.dart` — `DesignSystemBrand` and `DesignSystemThemeMode`.
+  - `theme_data.dart` — `DesignSystemThemeData`, the brand/mode wrapper around
+    `DesignSystemTokens`.
+  - `theme_factory.dart` — `DesignSystemThemeFactory`, the brand/mode-to-token
+    mapping.
+  - `theme_extension.dart` — `DesignSystemTheme`, a single-field
+    `ThemeExtension` with snap `lerp` and token-group getters.
 - `lib/design_system.dart` — hand-written public barrel; `lib/figma_code.dart`
   re-exports it.
 
+The CLI writes tokens with `--token-output` and theme files with
+`--theme-output`; both default under `lib/src/generated/`. Theme files import
+the token files by a computed relative path, including when both outputs share a
+directory.
+
 Never edit generated files by hand. After changing `tokens/` or the generator,
 run `dart run tool/tokens.dart`, then `--check`, tests, and commit the result.
-The CLI deletes stale `.dart` files in the output directory.
+The CLI deletes stale `.dart` files in each output directory.
 
 ## Token source and authority
 

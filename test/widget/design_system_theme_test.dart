@@ -3,14 +3,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('exposes tokens through ThemeData.extensions', (tester) async {
+  testWidgets('exposes theme data through ThemeData.extensions', (
+    tester,
+  ) async {
     DesignSystemTheme? resolved;
+    final data = DesignSystemThemeFactory.create(
+      brand: DesignSystemBrand.nissan,
+      mode: DesignSystemThemeMode.dark,
+    );
 
     await tester.pumpWidget(
       MaterialApp(
-        theme: ThemeData(
-          extensions: const [DesignSystemTheme(tokens: NissanTokens.dark)],
-        ),
+        theme: ThemeData(extensions: [DesignSystemTheme(data: data)]),
         home: Builder(
           builder: (context) {
             resolved = DesignSystemTheme.of(context);
@@ -21,23 +25,66 @@ void main() {
     );
 
     expect(resolved, isNotNull);
+    expect(resolved!.brand, DesignSystemBrand.nissan);
+    expect(resolved!.mode, DesignSystemThemeMode.dark);
+    expect(resolved!.brightness, Brightness.dark);
     expect(resolved!.tokens.colors.primary, NissanTokens.dark.colors.primary);
+    expect(resolved!.colors.primary, NissanTokens.dark.colors.primary);
+    expect(resolved!.textStyles.body.md, NissanTokens.dark.textStyles.body.md);
     expect(
-      resolved!.tokens.textStyles.body.md,
+      resolved!.textTheme.bodyMedium,
       NissanTokens.dark.textStyles.body.md,
     );
   });
 
-  test('copyWith replaces tokens', () {
-    const theme = DesignSystemTheme(tokens: NissanTokens.light);
-    final copy = theme.copyWith(tokens: NissanTokens.dark);
-    expect(copy.tokens, NissanTokens.dark);
-    expect(theme.copyWith().tokens, NissanTokens.light);
+  testWidgets('maybeOf returns null when the extension is absent', (
+    tester,
+  ) async {
+    DesignSystemTheme? resolved;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            resolved = DesignSystemTheme.maybeOf(context);
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+
+    expect(resolved, isNull);
   });
 
-  test('lerp snaps to the nearest token set', () {
-    const light = DesignSystemTheme(tokens: NissanTokens.light);
-    const dark = DesignSystemTheme(tokens: NissanTokens.dark);
+  test('copyWith replaces theme data', () {
+    final light = DesignSystemThemeFactory.create(
+      brand: DesignSystemBrand.nissan,
+      mode: DesignSystemThemeMode.light,
+    );
+    final dark = DesignSystemThemeFactory.create(
+      brand: DesignSystemBrand.nissan,
+      mode: DesignSystemThemeMode.dark,
+    );
+    final theme = DesignSystemTheme(data: light);
+
+    final copy = theme.copyWith(data: dark);
+    expect(copy.data, same(dark));
+    expect(theme.copyWith().data, same(light));
+  });
+
+  test('lerp snaps to the nearest theme data', () {
+    final light = DesignSystemTheme(
+      data: DesignSystemThemeFactory.create(
+        brand: DesignSystemBrand.nissan,
+        mode: DesignSystemThemeMode.light,
+      ),
+    );
+    final dark = DesignSystemTheme(
+      data: DesignSystemThemeFactory.create(
+        brand: DesignSystemBrand.nissan,
+        mode: DesignSystemThemeMode.dark,
+      ),
+    );
 
     expect(light.lerp(dark, 0.49).tokens, NissanTokens.light);
     expect(light.lerp(dark, 0.5).tokens, NissanTokens.dark);

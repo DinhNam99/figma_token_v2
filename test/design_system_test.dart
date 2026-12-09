@@ -87,4 +87,60 @@ void main() {
       expect(tokens.opacity.disabledText, closeTo(0.38, 0.0001));
     }
   });
+
+  test('theme factory maps every brand and mode to its token bundle', () {
+    final cases = {
+      (DesignSystemBrand.nissan, DesignSystemThemeMode.light):
+          NissanTokens.light,
+      (DesignSystemBrand.nissan, DesignSystemThemeMode.dark): NissanTokens.dark,
+      (DesignSystemBrand.infiniti, DesignSystemThemeMode.light):
+          InfinitiTokens.light,
+      (DesignSystemBrand.infiniti, DesignSystemThemeMode.dark):
+          InfinitiTokens.dark,
+    };
+
+    for (final MapEntry(key: key, value: tokens) in cases.entries) {
+      final (brand, mode) = key;
+      final data = DesignSystemThemeFactory.create(brand: brand, mode: mode);
+
+      expect(data.brand, brand);
+      expect(data.mode, mode);
+      expect(data.tokens, same(tokens));
+      expect(
+        data.brightness,
+        mode == DesignSystemThemeMode.dark ? Brightness.dark : Brightness.light,
+      );
+    }
+  });
+
+  test('theme data exposes token groups and text theme', () {
+    final data = DesignSystemThemeFactory.create(
+      brand: DesignSystemBrand.infiniti,
+      mode: DesignSystemThemeMode.light,
+    );
+
+    expect(data.colors, same(data.tokens.colors));
+    expect(data.stateLayers, same(data.tokens.stateLayers));
+    expect(data.extended, same(data.tokens.extended));
+    expect(data.textStyles, same(data.tokens.textStyles));
+    expect(data.textTheme.bodyMedium, data.tokens.textStyles.body.md);
+    expect(data.spacing, same(data.tokens.spacing));
+    expect(data.radii, same(data.tokens.radii));
+    expect(data.iconSizes, same(data.tokens.iconSizes));
+    expect(data.opacity, same(data.tokens.opacity));
+  });
+
+  test('theme factory maps Flutter brightness to a mode', () {
+    final light = DesignSystemThemeFactory.fromBrightness(
+      brand: DesignSystemBrand.nissan,
+      brightness: Brightness.light,
+    );
+    final dark = DesignSystemThemeFactory.fromBrightness(
+      brand: DesignSystemBrand.nissan,
+      brightness: Brightness.dark,
+    );
+
+    expect(light.mode, DesignSystemThemeMode.light);
+    expect(dark.mode, DesignSystemThemeMode.dark);
+  });
 }

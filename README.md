@@ -12,9 +12,15 @@ percentages. Primitive palettes and raw ramps are intentionally not exported.
 ```dart
 import 'package:figma_code/figma_code.dart';
 
-// Brand is chosen at build time; mode is chosen at runtime.
-final tokens = isDark ? NissanTokens.dark : NissanTokens.light;
+// Resolve the token bundle through the theme layer.
+final data = DesignSystemThemeFactory.create(
+  brand: DesignSystemBrand.nissan,
+  mode: isDark
+      ? DesignSystemThemeMode.dark
+      : DesignSystemThemeMode.light,
+);
 
+final tokens = data.tokens;
 final primary = tokens.colors.primary;
 final overlay = tokens.stateLayers.primary.opacity8;
 final danger = tokens.extended.danger.danger;
@@ -23,24 +29,55 @@ final gap = tokens.spacing.p4;
 final radius = tokens.radii.medium;
 ```
 
-To expose the same tokens through `Theme.of(context)`, register the extension:
+To expose the same theme through `Theme.of(context)`, register the extension:
 
 ```dart
+final light = DesignSystemThemeFactory.create(
+  brand: DesignSystemBrand.nissan,
+  mode: DesignSystemThemeMode.light,
+);
+final dark = DesignSystemThemeFactory.create(
+  brand: DesignSystemBrand.nissan,
+  mode: DesignSystemThemeMode.dark,
+);
+
 MaterialApp(
   theme: ThemeData(
-    textTheme: NissanTokens.light.textStyles.textTheme,
-    extensions: const [DesignSystemTheme(tokens: NissanTokens.light)],
+    textTheme: light.textTheme,
+    extensions: [DesignSystemTheme(data: light)],
   ),
   darkTheme: ThemeData(
-    textTheme: NissanTokens.dark.textStyles.textTheme,
-    extensions: const [DesignSystemTheme(tokens: NissanTokens.dark)],
+    textTheme: dark.textTheme,
+    extensions: [DesignSystemTheme(data: dark)],
   ),
   home: const HomePage(),
 );
 
 // Inside a widget:
-final tokens = DesignSystemTheme.of(context).tokens;
+final theme = DesignSystemTheme.of(context);
+final tokens = theme.tokens;
+final brand = theme.brand;
+final mode = theme.mode;
 ```
+
+## Layers
+
+The generated API keeps the token and theme layers separate:
+
+- **Token layer** — `DesignSystemTokens` plus the brand-specific
+  `NissanTokens` / `InfinitiTokens` bundles in `tokens/types.dart`,
+  `tokens/nissan.dart`, and `tokens/infiniti.dart`. These files contain values
+  only.
+- **Theme enums** — `DesignSystemBrand` and `DesignSystemThemeMode` in
+  `theme/theme_enums.dart`.
+- **Theme data** — `DesignSystemThemeData`, a brand/mode wrapper around a
+  `DesignSystemTokens` bundle, with convenience getters for each token group, in
+  `theme/theme_data.dart`.
+- **Theme factory** — `DesignSystemThemeFactory`, which maps every brand/mode
+  pair to its token bundle and wraps the result, in `theme/theme_factory.dart`.
+- **Theme extension** — `DesignSystemTheme`, a Flutter `ThemeExtension` that
+  exposes the active brand, mode, brightness, tokens, and token groups through
+  `Theme.of(context)`, in `theme/theme_extension.dart`.
 
 ## Regenerating
 
@@ -48,13 +85,23 @@ final tokens = DesignSystemTheme.of(context).tokens;
 
 ```bash
 flutter pub get
-dart run tool/tokens.dart            # regenerate lib/src/generated
+dart run tool/tokens.dart            # regenerate both generated layers
 dart run tool/tokens.dart --check    # fail if committed output is stale
 ```
 
-Generated files are committed. The generator also writes a resolution report to
-`build/token_report.json`, which lists unresolved aliases, Nissan/Figma
-mismatches, and Infiniti coverage.
+The token and theme layers have separate output options:
+
+```bash
+dart run tool/tokens.dart \
+  --token-output lib/src/generated/tokens \
+  --theme-output lib/src/generated/theme
+```
+
+Both options may point at the same directory; the theme imports are adjusted to
+the relative location automatically. Generated files are committed. The
+generator also writes a resolution report to `build/token_report.json`, which
+lists unresolved aliases, Nissan/Figma mismatches, Infiniti coverage, and the
+generated file names for each layer.
 
 ## Brand and mode
 
@@ -68,9 +115,9 @@ mismatches, and Infiniti coverage.
 - Brand differences are real, not cosmetic: `NissanTokens.light.radii.medium`
   is `16`, `InfinitiTokens` is `4`; the primary colors differ by brand.
 - The `NI02` / `II02` font families are emitted with `package:` set to the
-  package that owns the output directory (read from the nearest `pubspec.yaml`).
-  The font assets themselves are **not** bundled here; that package must declare
-  them or Flutter falls back to the platform font.
+  package that owns the token output directory (read from the nearest
+  `pubspec.yaml`). The font assets themselves are **not** bundled here; that
+  package must declare them or Flutter falls back to the platform font.
 
 ## Development
 
@@ -87,7 +134,8 @@ Test suites:
 flutter test test/tool/loader_test.dart    # token parsing and validation
 flutter test test/tool/resolve_test.dart   # brand/mode resolution rules
 flutter test test/tool/cli_test.dart       # generation, --check, idempotence
-flutter test test/design_system_test.dart # public API and value anchors
+flutter test test/design_system_test.dart # public API, factory, value anchors
+flutter test test/widget/design_system_theme_test.dart # theme extension
 ```
 
 The generator lives in [`tool/tokens/`](tool/tokens/) and uses only Dart (no
@@ -98,5 +146,6 @@ system grows.
 ## Documentation
 
 - [`GLOSSARY.md`](GLOSSARY.md) — domain language (brand, mode, state layer, ...).
-- [`docs/adr/`](docs/adr/) — why brand is compile-time, why generated output is
-  committed, and how token authority is decided.
+- [`docs/adr/`](docs/adr/) — why token bundles are compile-time constants, how
+  the theme layer selects them, why generated output is committed, and how token
+  authority is decided.

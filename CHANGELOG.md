@@ -1,3 +1,13 @@
+## Unreleased
+
+* Split the generated API into a token layer and a theme layer.
+* Add `DesignSystemBrand`, `DesignSystemThemeMode`, `DesignSystemThemeData`, and
+  `DesignSystemThemeFactory`.
+* `DesignSystemTheme` now wraps theme data and exposes the active brand, mode,
+  brightness, tokens, and token groups through `Theme.of(context)`.
+* Split generation output into `--token-output` and `--theme-output`
+  directories, with theme imports computed relative to the token output.
+
 ## 0.1.0
 
 * Generate Nissan and Infiniti design tokens from the Figma Variables export.

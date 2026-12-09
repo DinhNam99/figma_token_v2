@@ -2,8 +2,9 @@ import 'resolve.dart';
 
 /// Builds the machine-readable resolution report.
 Map<String, Object?> buildReport(
-  ResolvedDesign design,
-  List<String> files, {
+  ResolvedDesign design, {
+  required List<String> tokenFiles,
+  required List<String> themeFiles,
   required String fontPackage,
 }) {
   final inputs = design.fileCounts.entries.toList()
@@ -17,7 +18,10 @@ Map<String, Object?> buildReport(
   return {
     'inputs': {for (final entry in inputs) entry.key: entry.value},
     'totalTokens': design.totalTokens,
-    'generatedFiles': files.toList()..sort(),
+    'generatedFiles': {
+      'tokens': tokenFiles.toList()..sort(),
+      'theme': themeFiles.toList()..sort(),
+    },
     'fontPackage': fontPackage,
     'unresolvedAliases': [
       for (final alias in design.unresolvedAliases)

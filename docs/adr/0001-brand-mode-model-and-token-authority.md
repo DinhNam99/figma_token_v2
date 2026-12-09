@@ -10,7 +10,7 @@ dimension (`NissanTokens` / `InfinitiTokens`) and mode as a runtime dimension
 aliases for Infiniti with a reported fallback. This keeps Nissan pixel-exact
 while making Infiniti usable today without pretending the two are symmetrical.
 
-Status: accepted
+Status: accepted; brand selection is extended by ADR 0003
 
 Consequences: Nissan error-palette values intentionally differ from the brand
 layer targets (three tokens in light, four in dark); the generator reports them

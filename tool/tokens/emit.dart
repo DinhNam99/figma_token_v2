@@ -9,11 +9,16 @@ const _header = '''
 // so a token can differ from its Figma float value by at most 1/255.
 ''';
 
-/// Emits every generated Dart file, keyed by file name.
+const _themeHeader = '''
+// GENERATED CODE - DO NOT EDIT.
+// Regenerate with: dart run tool/tokens.dart
+''';
+
+/// Emits the token layer, keyed by file name.
 ///
 /// [fontPackage] qualifies every generated `TextStyle.fontFamily` so Flutter
 /// resolves the brand font from this package's assets.
-Map<String, String> emitFiles(
+Map<String, String> emitTokenFiles(
   ResolvedDesign design, {
   required String fontPackage,
 }) {
@@ -21,7 +26,23 @@ Map<String, String> emitFiles(
     'types.dart': _emitTypes(design),
     'nissan.dart': _emitBrand(design.brands[0], fontPackage),
     'infiniti.dart': _emitBrand(design.brands[1], fontPackage),
-    'design_system_theme.dart': _emitThemeExtension(),
+  };
+}
+
+/// Emits the theme layer, keyed by file name.
+///
+/// [tokenImportPrefix] is the relative path from the theme output directory to
+/// the token output directory, without a trailing slash. Use an empty string
+/// when both layers share a directory.
+Map<String, String> emitThemeFiles({required String tokenImportPrefix}) {
+  final importPrefix = tokenImportPrefix.isEmpty
+      ? ''
+      : '${tokenImportPrefix.replaceAll(r'\', '/')}/';
+  return {
+    'theme_enums.dart': _emitThemeEnums(),
+    'theme_data.dart': _emitThemeData(importPrefix),
+    'theme_factory.dart': _emitThemeFactory(importPrefix),
+    'theme_extension.dart': _emitThemeExtension(importPrefix),
   };
 }
 
@@ -298,29 +319,162 @@ void _writeExtended(StringBuffer out, ResolvedTheme theme) {
     ..writeln();
 }
 
-String _emitThemeExtension() {
+String _emitThemeEnums() {
   return '''
-$_header
+$_themeHeader
+/// The design-system brand.
+enum DesignSystemBrand { nissan, infiniti }
+
+/// The design-system light/dark mode.
+enum DesignSystemThemeMode { light, dark }
+''';
+}
+
+String _emitThemeData(String importPrefix) {
+  return '''
+$_themeHeader
 import 'package:flutter/material.dart';
 
-import 'types.dart';
+import 'theme_enums.dart';
+import '${importPrefix}types.dart';
 
-/// Exposes the active [DesignSystemTokens] through [ThemeData.extensions].
-///
-/// Register one instance per brightness in `ThemeData`:
-///
-/// ```dart
-/// ThemeData(
-///   extensions: const [DesignSystemTheme(tokens: NissanTokens.light)],
-/// )
-/// ```
-class DesignSystemTheme extends ThemeExtension<DesignSystemTheme> {
-  const DesignSystemTheme({required this.tokens});
+/// A brand and theme mode paired with its resolved [DesignSystemTokens].
+class DesignSystemThemeData {
+  const DesignSystemThemeData({
+    required this.brand,
+    required this.mode,
+    required this.tokens,
+  });
 
+  final DesignSystemBrand brand;
+  final DesignSystemThemeMode mode;
   final DesignSystemTokens tokens;
 
+  /// The Flutter brightness that corresponds to [mode].
+  Brightness get brightness => switch (mode) {
+    DesignSystemThemeMode.light => Brightness.light,
+    DesignSystemThemeMode.dark => Brightness.dark,
+  };
+
+  DesignSystemColors get colors => tokens.colors;
+  DesignSystemStateLayers get stateLayers => tokens.stateLayers;
+  DesignSystemExtendedColors get extended => tokens.extended;
+  DesignSystemTextStyles get textStyles => tokens.textStyles;
+  TextTheme get textTheme => tokens.textStyles.textTheme;
+  DesignSystemSpacing get spacing => tokens.spacing;
+  DesignSystemRadii get radii => tokens.radii;
+  DesignSystemIconSizes get iconSizes => tokens.iconSizes;
+  DesignSystemOpacity get opacity => tokens.opacity;
+}
+''';
+}
+
+String _emitThemeFactory(String importPrefix) {
+  return '''
+$_themeHeader
+import 'package:flutter/material.dart' show Brightness;
+
+import '${importPrefix}infiniti.dart';
+import '${importPrefix}nissan.dart';
+import 'theme_data.dart';
+import 'theme_enums.dart';
+import '${importPrefix}types.dart';
+
+/// Maps a brand and theme mode to the matching design tokens.
+abstract final class DesignSystemThemeFactory {
+  const DesignSystemThemeFactory._();
+
+  /// Returns the token bundle for [brand] and [mode].
+  static DesignSystemTokens tokensFor({
+    required DesignSystemBrand brand,
+    required DesignSystemThemeMode mode,
+  }) {
+    return switch ((brand, mode)) {
+      (DesignSystemBrand.nissan, DesignSystemThemeMode.light) =>
+        NissanTokens.light,
+      (DesignSystemBrand.nissan, DesignSystemThemeMode.dark) =>
+        NissanTokens.dark,
+      (DesignSystemBrand.infiniti, DesignSystemThemeMode.light) =>
+        InfinitiTokens.light,
+      (DesignSystemBrand.infiniti, DesignSystemThemeMode.dark) =>
+        InfinitiTokens.dark,
+    };
+  }
+
+  /// Builds the theme data wrapper for [brand] and [mode].
+  static DesignSystemThemeData create({
+    required DesignSystemBrand brand,
+    required DesignSystemThemeMode mode,
+  }) {
+    return DesignSystemThemeData(
+      brand: brand,
+      mode: mode,
+      tokens: tokensFor(brand: brand, mode: mode),
+    );
+  }
+
+  /// Builds the theme data wrapper from Flutter's [Brightness].
+  static DesignSystemThemeData fromBrightness({
+    required DesignSystemBrand brand,
+    required Brightness brightness,
+  }) {
+    return create(
+      brand: brand,
+      mode: brightness == Brightness.dark
+          ? DesignSystemThemeMode.dark
+          : DesignSystemThemeMode.light,
+    );
+  }
+}
+''';
+}
+
+String _emitThemeExtension(String importPrefix) {
+  return '''
+$_themeHeader
+import 'package:flutter/material.dart';
+
+import 'theme_data.dart';
+import 'theme_enums.dart';
+import '${importPrefix}types.dart';
+
+/// Exposes the active [DesignSystemThemeData] through [ThemeData.extensions].
+///
+/// Register one instance per [ThemeData]:
+///
+/// ```dart
+/// final data = DesignSystemThemeFactory.create(
+///   brand: DesignSystemBrand.nissan,
+///   mode: DesignSystemThemeMode.light,
+/// );
+/// ThemeData(extensions: [DesignSystemTheme(data: data)]);
+/// ```
+class DesignSystemTheme extends ThemeExtension<DesignSystemTheme> {
+  const DesignSystemTheme({required this.data});
+
+  final DesignSystemThemeData data;
+
+  DesignSystemBrand get brand => data.brand;
+  DesignSystemThemeMode get mode => data.mode;
+  Brightness get brightness => data.brightness;
+  DesignSystemTokens get tokens => data.tokens;
+  DesignSystemColors get colors => data.colors;
+  DesignSystemStateLayers get stateLayers => data.stateLayers;
+  DesignSystemExtendedColors get extended => data.extended;
+  DesignSystemTextStyles get textStyles => data.textStyles;
+  TextTheme get textTheme => data.textTheme;
+  DesignSystemSpacing get spacing => data.spacing;
+  DesignSystemRadii get radii => data.radii;
+  DesignSystemIconSizes get iconSizes => data.iconSizes;
+  DesignSystemOpacity get opacity => data.opacity;
+
+  /// Returns the extension if it is registered, otherwise `null`.
+  static DesignSystemTheme? maybeOf(BuildContext context) =>
+      Theme.of(context).extension<DesignSystemTheme>();
+
+  /// Returns the registered extension.
   static DesignSystemTheme of(BuildContext context) {
-    final theme = Theme.of(context).extension<DesignSystemTheme>();
+    final theme = maybeOf(context);
     assert(
       theme != null,
       'DesignSystemTheme is not registered in ThemeData.extensions',
@@ -329,8 +483,8 @@ class DesignSystemTheme extends ThemeExtension<DesignSystemTheme> {
   }
 
   @override
-  DesignSystemTheme copyWith({DesignSystemTokens? tokens}) =>
-      DesignSystemTheme(tokens: tokens ?? this.tokens);
+  DesignSystemTheme copyWith({DesignSystemThemeData? data}) =>
+      DesignSystemTheme(data: data ?? this.data);
 
   @override
   DesignSystemTheme lerp(

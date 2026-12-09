@@ -29,14 +29,21 @@ Future<int> runCli(
     ..addFlag('verbose', abbr: 'v', negatable: false, help: 'Print details.')
     ..addFlag('help', abbr: 'h', negatable: false, help: 'Show this help.')
     ..addOption(
-      'output',
-      defaultsTo: p.join('lib', 'src', 'generated'),
-      help: 'Directory for generated Dart files.',
-    )
-    ..addOption(
       'report',
       defaultsTo: p.join('build', 'token_report.json'),
       help: 'Path for the resolution report.',
+    )
+    ..addSeparator('Token output:')
+    ..addOption(
+      'token-output',
+      defaultsTo: p.join('lib', 'src', 'generated', 'tokens'),
+      help: 'Directory for generated token files.',
+    )
+    ..addSeparator('Theme output:')
+    ..addOption(
+      'theme-output',
+      defaultsTo: p.join('lib', 'src', 'generated', 'theme'),
+      help: 'Directory for generated theme files.',
     );
 
   ArgResults args;
@@ -58,27 +65,54 @@ Future<int> runCli(
   }
 
   final projectRoot = root ?? Directory.current;
-  final outputDir = Directory(
-    p.isAbsolute(args.option('output')!)
-        ? args.option('output')!
-        : p.join(projectRoot.path, args.option('output')!),
+  final tokenOutputDir = _resolveDirectory(
+    args.option('token-output')!,
+    projectRoot,
   );
-  final reportFile = File(
-    p.isAbsolute(args.option('report')!)
-        ? args.option('report')!
-        : p.join(projectRoot.path, args.option('report')!),
+  final themeOutputDir = _resolveDirectory(
+    args.option('theme-output')!,
+    projectRoot,
   );
+  final reportFile = _resolveFile(args.option('report')!, projectRoot);
   final check = args.flag('check');
   final verbose = args.flag('verbose');
 
   try {
     final set = loadTokenSet(p.join(projectRoot.path, 'tokens'));
     final design = resolveDesign(set);
-    final fontPackage = _readPackageName(outputDir);
-    final files = emitFiles(design, fontPackage: fontPackage);
-    final sortedNames = files.keys.toList()..sort();
+    final fontPackage = _readPackageName(tokenOutputDir);
+    final tokenFiles = emitTokenFiles(design, fontPackage: fontPackage);
+    final themeFiles = emitThemeFiles(
+      tokenImportPrefix: _relativeDirectory(themeOutputDir, tokenOutputDir),
+    );
+    final tokenNames = _sortedNames(tokenFiles);
+    final themeNames = _sortedNames(themeFiles);
+    final sections = p.equals(tokenOutputDir.path, themeOutputDir.path)
+        ? [
+            _OutputSection(
+              directory: tokenOutputDir,
+              files: {...tokenFiles, ...themeFiles},
+            ),
+          ]
+        : [
+            _OutputSection(
+              directory: tokenOutputDir,
+              files: tokenFiles,
+              label: 'token',
+            ),
+            _OutputSection(
+              directory: themeOutputDir,
+              files: themeFiles,
+              label: 'theme',
+            ),
+          ];
 
-    final report = buildReport(design, sortedNames, fontPackage: fontPackage);
+    final report = buildReport(
+      design,
+      tokenFiles: tokenNames,
+      themeFiles: themeNames,
+      fontPackage: fontPackage,
+    );
     reportFile.parent.createSync(recursive: true);
     reportFile.writeAsStringSync(
       '${const JsonEncoder.withIndent('  ').convert(report)}\n',
@@ -101,36 +135,63 @@ Future<int> runCli(
     if (check) {
       final temp = Directory.systemTemp.createTempSync('figma_code_tokens_');
       try {
-        _writeFiles(temp, files);
+        final tempDirs = <Directory>[];
+        for (var index = 0; index < sections.length; index++) {
+          final tempDir = Directory(p.join(temp.path, 'output$index'));
+          _writeFiles(tempDir, sections[index].files);
+          tempDirs.add(tempDir);
+        }
         await _formatFiles([
-          for (final name in sortedNames) p.join(temp.path, name),
+          for (var index = 0; index < sections.length; index++)
+            for (final name in sections[index].names)
+              p.join(tempDirs[index].path, name),
         ]);
-        final drift = _findDrift(outputDir, temp, sortedNames, print);
-        if (verbose) _printSummary(print, design, outputDir.path, sortedNames);
+        final drift = <String>[];
+        for (var index = 0; index < sections.length; index++) {
+          drift.addAll(
+            _findDrift(
+              sections[index].directory,
+              tempDirs[index],
+              sections[index].names,
+              print,
+            ),
+          );
+        }
+        if (verbose) _printSummary(print, design, sections);
         if (drift.isNotEmpty) {
-          print('error: generated tokens are out of date:');
+          print('error: generated output is out of date:');
           for (final message in drift) {
             print('  - $message');
           }
           return 1;
         }
-        print('Generated tokens are up to date.');
+        print('Generated output is up to date.');
         return 0;
       } finally {
         temp.deleteSync(recursive: true);
       }
     }
 
-    outputDir.createSync(recursive: true);
-    _deleteStaleFiles(outputDir, sortedNames);
-    _writeFiles(outputDir, files);
+    for (final section in sections) {
+      section.directory.createSync(recursive: true);
+      _deleteStaleFiles(section.directory, section.names);
+      _writeFiles(section.directory, section.files);
+    }
     await _formatFiles([
-      for (final name in sortedNames) p.join(outputDir.path, name),
+      for (final section in sections)
+        for (final name in section.names) p.join(section.directory.path, name),
     ]);
-    if (verbose) _printSummary(print, design, outputDir.path, sortedNames);
-    print(
-      'Generated ${sortedNames.length} files in ${p.relative(outputDir.path)}.',
-    );
+    if (verbose) _printSummary(print, design, sections);
+    for (final section in sections) {
+      final location = p.relative(section.directory.path);
+      final files = section.names.length;
+      final kind = section.label;
+      print(
+        kind == null
+            ? 'Generated $files files in $location.'
+            : 'Generated $files $kind files in $location.',
+      );
+    }
     return 0;
   } on TokenException catch (error) {
     print('error: $error');
@@ -225,17 +286,19 @@ void _deleteStaleFiles(Directory dir, List<String> names) {
 void _printSummary(
   void Function(String message) print,
   ResolvedDesign design,
-  String outputDir,
-  List<String> files,
+  List<_OutputSection> sections,
 ) {
   print(
-    'token files: ${design.fileCounts.length} (${design.totalTokens} tokens)',
+    'input files: ${design.fileCounts.length} (${design.totalTokens} tokens)',
   );
   for (final entry in design.fileCounts.entries) {
     print('  ${entry.key}: ${entry.value}');
   }
-  print('output: ${p.relative(outputDir)}');
-  print('files: ${files.join(', ')}');
+  for (final section in sections) {
+    final label = section.label ?? 'output';
+    print('$label output: ${p.relative(section.directory.path)}');
+    print('$label files: ${section.names.join(', ')}');
+  }
   print('unresolved aliases: ${design.unresolvedAliases.length}');
   print('nissan mismatches: ${design.nissanMismatches.length}');
   for (final group in design.infinitiCoverage) {
@@ -245,6 +308,31 @@ void _printSummary(
       '${group.unresolved} unresolved, ${group.noAlias} unaliased',
     );
   }
+}
+
+Directory _resolveDirectory(String path, Directory root) =>
+    Directory(p.isAbsolute(path) ? path : p.join(root.path, path));
+
+File _resolveFile(String path, Directory root) =>
+    File(p.isAbsolute(path) ? path : p.join(root.path, path));
+
+/// Returns the relative path from [from] to [to] using Dart import separators.
+String _relativeDirectory(Directory from, Directory to) {
+  final relative = p.relative(to.absolute.path, from: from.absolute.path);
+  return relative == '.' ? '' : p.split(relative).join('/');
+}
+
+List<String> _sortedNames(Map<String, String> files) =>
+    files.keys.toList()..sort();
+
+class _OutputSection {
+  _OutputSection({required this.directory, required this.files, this.label});
+
+  final Directory directory;
+  final Map<String, String> files;
+  final String? label;
+
+  List<String> get names => _sortedNames(files);
 }
 
 /// Finds the package that owns [outputDir] and returns its pubspec name.
